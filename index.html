@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f15">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Suivi de pity Raid</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--fill:#e5e5ea;--on-seg:#fff;--txt:#000;--mut:#5c5c61;--sep:#d1d1d6;--bar:rgba(255,255,255,.78);--c:var(--txt);--on-c:var(--bg)}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--on-seg:#48484a;--txt:#fff;--mut:#a1a1a8;--sep:#38383a;--bar:rgba(30,30,32,.75)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:1.0625rem/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit;border:0;background:var(--card)}
+button{cursor:pointer;border-radius:14px;min-height:44px;touch-action:manipulation;transition:transform .12s,opacity .12s}
+button:active{transform:scale(.97);opacity:.75}
+button:disabled{opacity:.35}
+svg.ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:430px;margin:auto;height:100vh;height:100dvh;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 16px calc(8px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:8px}
+header div{flex:1;min-width:0}
+h1{margin:0;font-size:2.125rem;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+small{color:var(--mut);font-size:.8125rem}
+header button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--c);flex:none}
+main{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;text-align:center}
+#seg{display:flex;margin:12px 0 0;background:var(--fill);padding:2px;border-radius:12px;flex:none}
+#seg[hidden]{display:none}
+#seg button{flex:1;min-height:40px;border-radius:10px;background:none;font-size:.9375rem;font-weight:500}
+#seg button[aria-pressed=true]{background:var(--on-seg);box-shadow:0 1px 4px #0002;font-weight:600}
+#ring{position:relative;width:min(76vw,290px,38vh);min-width:210px;aspect-ratio:1;margin:auto;flex:none}
+#ring::before{content:"";position:absolute;inset:12%;border-radius:50%;background:var(--c);filter:blur(48px);opacity:.16}
+#ring>svg{position:relative;width:100%;height:100%;transform:rotate(-90deg)}
+#ring circle{fill:none;stroke-width:8}
+#track{stroke:var(--c);opacity:.16}
+#arc{stroke:var(--c);stroke-linecap:round;transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1),stroke .2s}
+#center{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.gem{width:26px;height:30px;color:var(--c);fill:currentColor}
+#count{width:150px;text-align:center;background:none;font-family:ui-rounded,-apple-system,system-ui,sans-serif;font-size:4.25rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield}
+#count::-webkit-inner-spin-button{display:none}
+#stats{background:var(--card);border-radius:16px;padding:0 16px;margin:8px 0 12px;flex:none}
+#stats div{display:flex;justify-content:space-between;align-items:center;min-height:40px;text-align:left}
+#stats div+div{border-top:.5px solid var(--sep)}
+#stats small{font-size:.9375rem}
+#stats b{font-weight:600;font-variant-numeric:tabular-nums}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-bottom:8px}
+.actions button{height:50px;font-weight:600;color:var(--c)}
+#got{grid-column:1/-1;background:var(--fill);color:var(--txt)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);padding:4px;border-radius:30px;background:var(--bar);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);box-shadow:0 4px 20px #0000001f,inset 0 0 0 .5px var(--sep)}
+nav button{background:none;color:var(--mut);font-size:.6875rem;font-weight:500;min-height:52px;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+nav .gem{width:17px;height:20px;color:var(--mut)}
+nav button[aria-current=true]{color:var(--txt);background:var(--fill);font-weight:600}
+nav button[aria-current=true] .gem{color:var(--c)}
+@media (max-height:700px){#ring{min-width:180px;width:180px}.gem{height:22px}#count{font-size:3.25rem}h1{font-size:1.75rem}}
+main,main *{touch-action:pan-y}
+main{overflow-x:hidden;user-select:none;-webkit-user-select:none}
+main.from-right>*{animation:fromright .25s ease-out}
+main.from-left>*{animation:fromleft .25s ease-out}
+@keyframes fromright{from{transform:translateX(60px);opacity:0}}
+@keyframes fromleft{from{transform:translateX(-60px);opacity:0}}
+@media (prefers-reduced-transparency:reduce){nav{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}}
+</style>
+<div id="app">
+  <header>
+    <div><h1 id="name"></h1></div>
+    <button id="undo" aria-label="Annuler la dernière action"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button>
+    <button id="open" aria-label="Historique et sauvegarde"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </header>
+  <main>
+    <div id="seg"></div>
+    <div id="ring">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><circle id="track" cx="60" cy="60" r="54"/><circle id="arc" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="100"/></svg>
+      <div id="center"><svg class="gem" viewBox="0 0 20 24" aria-hidden="true"><path d="M10 0 19 8 10 24 1 8Z" opacity=".55"/><path d="M10 0 14 8 10 24 6 8Z"/></svg><input id="count" type="number" inputmode="numeric" min="0" aria-label="Compteur"></div>
+    </div>
+    <div id="stats">
+      <div><small>Prochain tirage</small><b id="p"></b></div>
+      <div><small id="ml"></small><b id="m"></b></div>
+      <div><small>Garanti dans</small><b id="g"></b></div>
+    </div>
+  </main>
+  <div class="actions">
+    <button id="one">+1</button><button id="ten">+10</button>
+    <button id="got"></button>
+  </div>
+  <nav id="nav" aria-label="Éclats"></nav>
+</div>
+
+<style>
+dialog{width:min(85vw,340px);height:100vh;height:100dvh;max-width:none;max-height:none;margin:0 0 0 auto;border:0;border-radius:28px 0 0 28px;background:var(--bg);color:var(--txt);padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));overflow:auto}
+dialog[open]{animation:drawer .25s ease-out}
+.view{animation:next .2s ease-out}
+@keyframes drawer{from{transform:translateX(100%)}}
+@keyframes next{from{transform:translateX(30px);opacity:0}}
+dialog::backdrop{background:#000a}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-bottom:14px}
+.top h2{grid-column:2;font-size:1.05rem;margin:0}
+#back{grid-column:1;grid-row:1;justify-self:start}
+#close{grid-column:3;grid-row:1;justify-self:end}
+.view[hidden],#back[hidden]{display:none}
+#v-menu:not([hidden]){background:var(--card);border-radius:16px;overflow:hidden}
+dialog .item{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;border-radius:0;padding:0 16px}
+.item+.item{border-top:.5px solid var(--sep)}
+.item span{color:var(--mut)}
+#back,#close,#exp,#imp{color:var(--link)}
+dialog{--link:var(--txt)}
+@media (prefers-color-scheme:dark){dialog{background:#161618}}
+textarea{width:100%;height:70px;border-radius:12px;padding:10px;margin:8px 0;font:12px monospace}
+dialog button{padding:10px 16px}
+</style>
+<dialog id="sheet">
+  <div class="top">
+    <button id="back">‹ Menu</button>
+    <h2 id="title"></h2>
+    <button id="close">Fermer</button>
+  </div>
+  <div id="v-menu" class="view">
+    <button class="item" id="gohist">Historique <span>›</span></button>
+    <button class="item" data-view="save">Sauvegarde <span>›</span></button>
+  </div>
+  <div id="v-save" class="view">
+    <small>Exporte puis copie le texte. Pour restaurer, colle-le ici et importe.</small>
+    <textarea id="data" aria-label="Données de sauvegarde"></textarea>
+    <button id="exp">Exporter</button> <button id="imp">Importer</button>
+    <p><small id="msg" role="status"></small></p>
+    <small>Seuils de mercy issus de la communauté (décembre 2026), hors événements x2.</small>
+  </div>
+</dialog>
+
+<style>
+#pick{width:100%;max-width:430px;height:85vh;height:85dvh;margin:auto auto 0;border-radius:28px 28px 0 0;overflow:hidden}
+#pick[open]{display:flex;flex-direction:column;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(100%)}}
+#q{width:100%;min-height:44px;border-radius:12px;padding:0 14px;background:var(--card);flex:none}
+#names{list-style:none;margin:10px 0;padding:0;flex:1;min-height:0;overflow:auto;background:var(--card);border-radius:16px}
+#names li+li{border-top:.5px solid var(--sep)}
+#names button{width:100%;text-align:left;border-radius:0}
+#noname,#cancel{color:var(--link);flex:none}
+#pick .top{display:flex;justify-content:space-between;gap:8px;flex:none}
+.danger{width:100%;margin-top:16px;color:#c4261d;font-weight:600}
+@media (prefers-color-scheme:dark){.danger{color:#ff7a70}}
+</style>
+<dialog id="pick" aria-labelledby="picktitle">
+  <div class="top"><h2 id="picktitle">Qui as-tu obtenu ?</h2><button id="cancel">Annuler</button></div>
+  <input id="q" type="search" placeholder="Rechercher un champion" aria-label="Rechercher un champion" autocomplete="off">
+  <ul id="names"></ul>
+  <button id="noname">Enregistrer sans nom</button>
+</dialog>
+
+<style>
+#histpage{width:100%;max-width:430px;height:100vh;height:100dvh;margin:0 auto;border-radius:0;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+#histpage[open]{animation:drawer .25s ease-out}
+#hclose{width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--link)}
+#histpage h1{margin:12px 0 14px;font-size:2.125rem}
+#chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+#chips button{display:flex;align-items:center;justify-content:center;gap:7px;padding:0 6px;font-size:.875rem;font-weight:500;border-radius:14px}
+#chips .gem{width:13px;height:16px;margin:0;color:var(--mut)}
+#chips button[aria-pressed=true]{background:var(--c);color:var(--on-c);font-weight:600}
+#chips button[aria-pressed=true] .gem{color:inherit}
+#kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;text-align:center}
+#kpi div{background:var(--card);border-radius:16px;padding:12px 4px}
+#kpi b{display:block;font-size:1.625rem;font-weight:700;font-family:ui-rounded,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#kpi small{font-size:.75rem}
+#panel{background:var(--card);border-radius:20px;padding:16px 14px 12px}
+#panel[hidden],#rar[hidden],#kpi[hidden]{display:none}
+#panel>small{display:block;text-align:center;font-size:.6875rem}
+#rar{display:flex;background:var(--fill);padding:2px;border-radius:12px;margin-bottom:8px}
+#rar button{flex:1;min-height:40px;border-radius:10px;background:none;font-size:.875rem}
+#rar button[aria-pressed=true]{background:var(--on-seg);font-weight:600}
+#chart svg{display:block;width:100%;height:auto;margin-top:8px;overflow:visible}
+#chart text{fill:var(--mut);font-size:11px}
+#chart .val{fill:var(--txt);font-weight:700;font-size:12px}
+#chart .bar{fill:var(--c);opacity:.45;transition:opacity .2s}
+#chart .on .bar{opacity:1}
+#chart g{cursor:pointer}
+#detail{margin:8px 0 6px;text-align:center;font-size:.875rem;font-weight:600}
+#hist{list-style:none;margin:0;padding:0}
+#hist .day{margin:20px 4px 8px;font-size:.8125rem;font-weight:600;color:var(--mut)}
+#hist .drop{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.badge{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none;position:relative;color:var(--txt)}
+.badge::before{content:"";position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:.15}
+.badge .gem{width:18px;height:22px;margin:0;color:inherit;position:relative}
+.who{flex:1;min-width:0}
+.who b{display:block;font-weight:600;overflow-wrap:anywhere}
+.num{text-align:right;flex:none}
+.num b{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums;line-height:1.1}
+#hist .empty{text-align:center;color:var(--mut);padding:36px 16px}
+#hist .empty .gem{width:34px;height:42px;color:var(--c);opacity:.5;margin:0 auto 10px;display:block}
+#histpage .danger{background:none;font-size:.9375rem}
+</style>
+<dialog id="histpage" aria-labelledby="htitle">
+  <button id="hclose" aria-label="Retour"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></button>
+  <h1 id="htitle">Historique</h1>
+  <div id="chips" role="group" aria-label="Éclat"></div>
+  <div id="kpi"></div>
+  <div id="panel">
+    <div id="rar"></div>
+    <div id="chart"></div>
+    <p id="detail" role="status"></p>
+    <small>12 derniers drops · pointillés : début de la mercy</small>
+  </div>
+  <ul id="hist"></ul>
+  <button id="wipe" class="danger">Effacer tout l'historique</button>
+</dialog>
+
+<script>
+// base : % de base ; start : seuil de mercy ; step : % ajoutés par tirage au-delà
+const SHARDS = [
+  {id:'ancient', name:'Ancien',  c:['#0066cc','#5ab0ff'], t:[['leg','Légendaire',.5,200,5]]},
+  {id:'void',    name:'Néant',    c:['#7b3fc4','#bf8cff'], t:[['leg','Légendaire',.5,200,5]]},
+  {id:'sacred',  name:'Sacré',    c:['#8a5a00','#ffd060'], t:[['leg','Légendaire',6,12,2]]},
+  {id:'primal',  name:'Primordial', c:['#c4261d','#ff7a70'], t:[['leg','Légendaire',1,75,1],['myth','Mythique',.5,200,10]]},
+  {id:'remnant', name:'Vestiges maudits', c:['#b0246f','#ff8fd0'], t:[['myth','Mythique',2.5,24,1]]}
+];
+const darkMQ = matchMedia('(prefers-color-scheme: dark)');
+const tint = sh => sh.c[darkMQ.matches ? 1 : 0];
+const CHAMPS = {
+  myth:'Alaz the Sunbearer,Anaxia the Reborn,Androc the Glorious,Aphidus the Hivelord,Arachoa Moonspinner,Arbais the Stonethorn,Arne the White,Ashnar Dragonsoul,Blood Marchioness Mina,Cinda Forgeheart,Embrys the Anomaly,Fjorad Wolfheart,Frolni the Mechanist,Galleus Bloodcrest,Gharol Bloodmaul,Gizmak the Terrible,Heinrik Demondoom,Hierophant Lazarius,Joan the Luminant,Karnage the Anarch,Komidus Darksmile,Kurosa the Covetous,Lady Mikage,Mezomel Luperfang,Nais the Shadowthief,Nell Blackteeth,Night Queen Krixia,Polara Fireheart,Sabrael the Distant,Siegfrund the Nephilim,Starsage Galathir,The Calamitus,Theodosia the Disgraced,Toshiro the Bloody'.split(','),
+  leg:'Abbess,Acelin the Stalwart,Acrizia,Admiral Blacktusk,Ailil,Alatreon Blademaster,Aleksandr the Sharpshooter,Alice the Wanderer,Alsgor Crimsonhorn,Altan,Amoch the First Satrap,Angar,April ONeil,Aragaz Wyldking,Arashi the Riptide,Aratheia Corpseflower,Arbiter,Archbishop Pinthroy,Aria the Golden Hope,Arix,Armanz the Magnificent,Arnorn the Shining,Artak,Astralith,Astralon,Authoratrix Lamasu,Ba Satha,Bad-el-Kazar,Baerd the Broad,Balar the Lost,Bambus Fourleaf,Baron,Basileus Roanas,Basim Ibn Ishaq,Bayek,Belanor,Belletar Mage Slayer,Belz the Reckoner,Big Un,Bivald of the Thorn,Black Knight,Bladechorister Caldor,Blind Seer,Blizaar the Howler,Bloodgorged,Bolint Freewalker,Boragar the Elder,Brakus the Shifter,Brewguard Jeroboam,Bystophus,Candraphon,Caoilte the Asharrow,Cardiel,Cecilia the Red Hope,Celendiel the Opal Guardian,Chaagur,Chalco the Blind,Cheshire Cat,Chronicler Adelyn,Cillian the Lucky,Claidna,Cleopterix,Corvis the Corruptor,Countess Lix,Craklin the Blackened,Crohnam,Cromax Moonblood,Cruetraxa,Crypt-King Graal,Cupidus,Danag Skullreap,Deliana,Diamant Coppercoin,Donatello,Dorothy Gale,Dracomorph,Drexthar Bloodtwin,Drokgul the Gaunt,Duchess Lilitu,Dune Herald Zaharis,Dune Lord Greggor,Edward Kenway,Elder Skarg,Elegaius,Elenaril,Elva Autumnborn,Emic Trunkheart,Eostrid Dreamsong,Errol,Esme the Dancer,Ezio Auditore,Falmond Mournsword,Fatalis Blademaster,Firrol the Barkhorn,First Ax Tuskkor,Folan Silverhart,Foli,Fortus,Freyja Fateweaver,Fu-Shan,Fyna Blade of Aravia,Gaellut Son of the Pact,Gaius the Gleeful,Gamuran,Gaspard the Accused,Genzin,Georgid the Breaker,Ghostborn,Giath the Truthshield,Ginro the Stork,Glaicad of the Meltwater,Gliseah Soulguide,Glorious Pallas,Gnishak Verminlord,Gnut,Goffred Brassclad,Gomlok Skyhide,Graazur Irongut,Gracchos Turn Drake,Grand Oak Padraig,Granyt Doorkeep,Greathoof Loriaca,Greenwarden Ruarc,Gretel Hagbane,Grohak the Bloodied,Gronjarr,Grugtha Darkseer,Gurgoh the Augur,Gurptuk Moss-Beard,Guurda Bogbrew,Gwyndolin the Silent,Haggibah the Nestmaid,Hakkorhn Smashlord,Hansel Witchhunter,Harima,Harvest Jack,He-Man,Hegemon,Helicath,Helior,Hephraak,High Keeper Prysma,Highmother Maud,Hilvi the Rime Called,Holguk of the Hallowsights,Holsring,Hurndig,Ignatius,Inithwe Bloodtwin,Iron Brago,Ishiyama the Immovable,Ithos,Iudex Artor,Jagg Bonesaw,Jetni the Giant,Jingwon,Jintoro,Kaja the Wry,Kalvalax,Kantra the Cyclone,Karato Foxhunter,Karilon the Ringer,Kassandra,Kawn Branchbreaker,Keberon the Underflame,Keeyra the Watcher,Kerin the Harvester,Khamir Scald Eye,Khoronar,King Gallcobar,King Garog,Klaazag Keyhulk,Knave of Hearts,Knosson the Bronze Bull,Konstantin the Dayborn,Korugar Death-Bell,Kosk of Two Skins,Kreela Witch-Arm,Krisk the Ageless,KrokMar the Devourer,Krokhad the Throatripper,Kroz Wallbreaker,Kyoku,Lady Kimi,Lady Noelle,Lady of Ireth,Lanakis the Chosen,Legate Teox,Leminisi the Gold Wing,Leonardo,Leorius the Proud,Little Miss Annie,Loki the Deceiver,Lonatharil,Longbeard,Lord Champfort,Lord Entertainer Fabian,Lord Shazar,Losan KLeth,Lugan the Steadfast,Lydia the Deathsiren,Lysanthir Beastbane,Lyssandra,MaShalled,Mad Hatter,Maranix,Marichka the Unbreakable,Marius the Gallant,Martyr,Masahiro the Bell Monk,Mathias Blackflail,Matriarch Zarguna,Maulie Tankard,Mavara the Web Diviner,Michelangelo,Michinaki,Mighty Ukko,Minaya,Mithrala Lifebane,Miyoko Flower of Yakai,Modo of the Peal,Morrigaine,Mortu-Macaab,Mother Cybele,Mountain King,Nari the Lucky,Narma the Returned,Nekhret the Great,Nekmo Thaar,Nethril,Niamhe Spear of Nyresa,Ninja,Nobel,Noct the Paralyzer,Nogdar the Headhunter,Noldua the Gloaming,Norog,Odin Faefather,Oella,Onryo Ieyasu,Opardin Clanfather,Orynyx Mindcrawler,Osgrun the Defiler,Owein Winterflame,Ozilda the Wicked,Packmaster Shyek,Pelagus the Wavewalker,Pelops the Victor,Pheidi Tealcrest,Phemo the Shepherd,Pontiff Augustin,Praeva the Slitherer,Predator,Prince Kymar,Pythion,Pyxniel,Queen Eva,Queen of Hearts,Quintus the Triumphant,R. Nergigante Archer,Rae,Raf-Matab,Ragash,Raglin,Rakka Viletide,Ramantu Drakesblood,Raphael,Rathalos Blademaster,Razelvarg,Rhaia the Mourned,Rhazin Scarhide,Richtoff the Bold,Riho Bonespear,Robar,Ronda,Roric Wyrmbane,Roshcard the Tower,Rotos the Lost Groom,Roxam,Royal Huntsman,Ruel the Huntmaster,Saito,Samar Gemcursed,Samson the Masher,Sanguine Maria,Scyl of the Drakes,Searsha the Charred,Senna Amberheart,Septimus,Sethallia,Shamrock,Shemnath,Shirimani,Shredder,Shu-Zhen the Valorous,Sicia Flametongue,Sigmund the Highshield,Siphi the Lost Bride,Sir Nicholas,Skartorsis,Skeletor,Skorid the Halfspawn,Skull Lord Var-Gall,Sniktraak,Solanar the Gleaming,Soulless,Staltus Dragonbane,Stokk the Broken,Storm Herald Hekaton,Strategos Islin,Sulfuryion,Sun Wukong,Supreme Athel,Supreme Elhain,Supreme Galek,Supreme Kael,Suzerain Katonn,Swarmspeaker Zyclic,Sydax King Killer,Talenna Soulseer,Taras the Fierce,Tartarus the Oarsman,Tatsu,Tatura Rimehide,Teela Goremane,Tekteon Fissureflesh,Teodor the Savant,Tetsuya the Deliverer,Teumesia,Thayla Hammerhorn,The Cowardly Lion,The Incarnate,The Scarecrow,The Tin Woodman,Thea the Tomb Angel,Theimios the Everdrinker,Tholin Foulbeard,Thor Faehammer,Thralia She Who Stands,Timit the Fool,Titus Blackplume,Togron the Conjoined,Tomb Lord,Tormin the Cold,Tramaria,Tribune Herakletes,Truath,Trunda Giltmallet,Tuhanarak,Turvold,Tyrant Ixlimor,Ugir the Wyrmeater,Ultan of the Shell,Ultimate Deathknight,Underpriest Brogni,Urost the Soulcage,Ursuga Warcaller,Uzol of the Jade,Valkanen,Valkyrie,Vallaryn the Equalizer,Varkos Headsplitter,Varl the Destroyer,Vasal of the Seal,Vault Keeper Wixwell,Venalicia Thrallmother,Venus,Vergumkaar,Versulf the Grim,Vestele Riverthorn,Visix the Unbowed,Vitrius the Anointed,Vizier Ovelis,Vizug the Noxious,Vlad the Nightborn,Vott Head Lopper,Vulkanos Fumor,Walking Tomb Dreng,Wallmaster Othorion,War Mother,Warchief,Warlord,Wight King Narses,Wight Queen Ankora,Wurlim Frostking,Wythir the Crowned,Xalgaze Fangwall,Xena Warrior Princess,Xenomorph,Xiloco the Encrusted,Yakarl the Scourge,Yannica,Yncensa Grail-Bearer,Yoshi the Drunkard,Yukimasa Demon of Ice,Yumeko,Zavia,Zinogre Blademaster'.split(',')
+};
+const KEY = 'raid-pity-v1';
+const $ = s => document.querySelector(s);
+const fresh = () => ({count:{}, hist:[]});
+
+// Ne garde que des données bien formées (sauvegarde locale ou importée)
+function clean(d){
+  const s = fresh();
+  if (!d || typeof d.count !== 'object' || !d.count) return null;
+  SHARDS.forEach(sh => sh.t.forEach(([r]) => {
+    const k = sh.id+'.'+r, n = d.count[k];
+    if (Number.isInteger(n) && n >= 0) s.count[k] = n;
+  }));
+  if (Array.isArray(d.hist)) s.hist = d.hist.filter(h => h && typeof h.txt === 'string').slice(0,100);
+  return s;
+}
+let state = fresh(), undoStack = [];
+try { state = clean(JSON.parse(localStorage.getItem(KEY))) || state; } catch(e){}
+
+const get = k => state.count[k] || 0;
+const chance = (n,base,start,step) => Math.min(100, base + step * Math.max(0, n - start + 1));
+const guaranteed = (base,start,step) => start + Math.ceil((100 - base) / step); // n° du tirage garanti
+const fmt = x => x.toLocaleString('fr-FR',{maximumFractionDigits:1}) + ' %';
+
+function change(fn){
+  undoStack.push(JSON.stringify(state));
+  if (undoStack.length > 50) undoStack.shift();
+  fn(); save(); render();
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+
+const add = (sh,n) => change(() => sh.t.forEach(([r]) => state.count[sh.id+'.'+r] = get(sh.id+'.'+r) + n));
+
+// Le tirage obtenu compte pour tous les compteurs, puis celui de sa rareté repart à 0
+const drop = (sh,rar,label,champ) => change(() => {
+  const at = get(sh.id+'.'+rar) + 1;
+  sh.t.forEach(([r]) => state.count[sh.id+'.'+r] = r === rar ? 0 : get(sh.id+'.'+r) + 1);
+  state.hist.unshift({txt:`${new Date().toLocaleDateString('fr-FR')} · ${sh.name} · ${champ ? champ + ' (' + label + ')' : label} au tirage n° ${at}`});
+  state.hist = state.hist.slice(0,100);
+});
+
+function el(tag, props={}, ...kids){
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids); return e;
+}
+
+let cur = 0, pick = {};
+const SHORT = {primal:'Primo', remnant:'Vestiges'};
+
+// Recherche sans tenir compte des accents, espaces et tirets
+const norm = t => t.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
+let target = null;
+function listNames(){
+  const [, r] = target, typed = $('#q').value.trim(), q = norm(typed);
+  const found = CHAMPS[r].filter(c => norm(c).includes(q));
+  const item = (text, name) => {
+    const b = el('button',{textContent:text});
+    b.onclick = () => { const [sh,rar,label] = target; $('#pick').close(); drop(sh,rar,label,name); };
+    return el('li',{},b);
+  };
+  const rows = found.map(c => item(c,c));
+  if (q && !found.some(c => norm(c) === q)) rows.push(item(`Ajouter « ${typed} »`, typed.slice(0,60)));
+  $('#names').replaceChildren(...rows);
+}
+function openPick(sh,r,label){
+  target = [sh,r,label];
+  $('#q').value = ''; listNames();
+  $('#pick').showModal(); $('#names').scrollTop = 0;
+}
+// Effacement en deux touchers, pour éviter les accidents
+let armed = false;
+function disarm(){ armed = false; $('#wipe').textContent = "Effacer tout l'historique"; }
+
+// Relit une ligne « date · éclat · champion (rareté) au tirage n° N »
+function parse(txt){
+  const m = txt.match(/^(\S+) · (.+?) · (.+) au tirage n° (\d+)$/);
+  if (!m) return null;
+  const w = m[3].match(/^(.*) \((Épique|Légendaire|Mythique)\)$/);
+  return {date:m[1], shard:m[2] === 'Antique' ? 'Ancien' : m[2], champ:w ? w[1] : '', label:w ? w[2] : m[3], at:+m[4], txt};
+}
+let hShard = null, hRar = {}, hSel = null;
+function crystal(color){
+  const g = $('#center .gem').cloneNode(true);
+  if (color) g.style.setProperty('--g', color);
+  return g;
+}
+function chip(text, on, fn, color){
+  const b = el('button',{ariaPressed:String(on)});
+  if (color) { const g = crystal(); g.style.setProperty('--g', color); b.append(g); }
+  b.append(text); b.onclick = fn; return b;
+}
+function stats(all){
+  const kpi = (v,t) => el('div',{}, el('b',{textContent:v}), el('small',{textContent:t}));
+  const n = all.length;
+  $('#kpi').replaceChildren(kpi(n, n > 1 ? 'drops' : 'drop'),
+    kpi(n ? Math.round(all.reduce((a,d) => a + d.at, 0) / n) : '–','moyenne'),
+    kpi(n ? Math.min(...all.map(d => d.at)) : '–','record'));
+}
+function row(d){
+  const sh = SHARDS.find(x => x.name === d.shard);
+  const badge = el('span',{className:'badge'}, crystal());
+  badge.style.setProperty('--g', sh ? tint(sh) : 'var(--mut)');
+  return el('li',{className:'drop'}, badge,
+    el('div',{className:'who'}, el('b',{textContent:d.champ || d.label}),
+      el('small',{textContent:d.champ ? `${d.shard} · ${d.label}` : d.shard})),
+    el('div',{className:'num'}, el('b',{textContent:d.at}), el('small',{textContent:'tirages'})));
+}
+function renderHistory(){
+  const sh = SHARDS.find(x => x.id === hShard);
+  const pickShard = id => () => { hShard = id; hSel = null; renderHistory(); };
+  $('#chips').replaceChildren(chip('Tous', !sh, pickShard(null)),
+    ...SHARDS.map(x => chip(SHORT[x.id] || x.name, x === sh, pickShard(x.id), tint(x))));
+  $('#panel').hidden = !sh;
+  let drops = state.hist.map(h => parse(h.txt)).filter(Boolean);
+  if (sh) {
+    const [r,label,base,start,step] = sh.t.find(t => t[0] === hRar[sh.id]) || sh.t[0];
+    $('#rar').hidden = sh.t.length < 2;
+    $('#rar').replaceChildren(...sh.t.map(t => chip(t[1], t[0] === r, () => { hRar[sh.id] = t[0]; hSel = null; renderHistory(); })));
+    drops = drops.filter(d => d.shard === sh.name && d.label === label);
+    drawChart(drops.slice(0,12).reverse(), start, guaranteed(base,start,step));
+  }
+  // pas de moyenne en vue « Tous » : les éclats ne sont pas comparables
+  $('#kpi').hidden = !sh;
+  stats(drops);
+  const items = [], today = new Date().toLocaleDateString('fr-FR');
+  let day = '';
+  drops.forEach(d => {
+    if (d.date !== day) { day = d.date; items.push(el('li',{className:'day', textContent:day === today ? "Aujourd'hui" : day})); }
+    items.push(row(d));
+  });
+  if (!drops.length) items.push(el('li',{className:'empty'}, crystal(),
+    el('div',{textContent:sh ? 'Aucun drop pour cet éclat.' : 'Ton premier drop apparaîtra ici.'})));
+  $('#hist').replaceChildren(...items);
+  $('#wipe').hidden = !state.hist.length;
+}
+// Une barre par drop : le nombre de tirages qu'il a fallu
+function drawChart(shown, start, g){
+  const n = shown.length;
+  if (!n) { $('#chart').replaceChildren(); $('#detail').textContent = 'Le graphique apparaîtra au premier drop.'; return; }
+  const W = 320, H = 170, L = 28, B = 150, T = 14;
+  const max = Math.max(g, ...shown.map(d => d.at));
+  const y = v => B - v / max * (B - T);
+  const slot = (W - L) / Math.max(shown.length, 6), bw = Math.min(24, slot - 4);
+  const sel = hSel !== null && shown[hSel] ? hSel : shown.length - 1;
+  const ns = (tag, attrs, text) => {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.entries(attrs).forEach(([k,v]) => e.setAttribute(k,v));
+    if (text !== undefined) e.textContent = text;
+    return e;
+  };
+  const svg = ns('svg',{viewBox:`0 0 ${W} ${H}`});
+  [0,start,g].forEach(v => svg.append(
+    ns('line',{x1:L,x2:W,y1:y(v),y2:y(v),stroke:'var(--sep)','stroke-width':1,'stroke-dasharray':v === start ? '4 3' : 'none'}),
+    ns('text',{x:L-5,y:y(v)+4,'text-anchor':'end'}, v)));
+  shown.forEach((d,i) => {
+    const x = L + i*slot + (slot-bw)/2, top = y(d.at), h = B - top, c = Math.min(4, h, bw/2);
+    const bar = ns('g',{tabindex:0,role:'button','aria-label':`${d.champ || d.label}, ${d.at} tirages, ${d.date}`, class:i === sel ? 'on' : ''});
+    bar.append(ns('rect',{x:L+i*slot,y:T,width:slot,height:B-T,fill:'transparent'}),
+      ns('path',{class:'bar',d:`M${x} ${B}V${top+c}Q${x} ${top} ${x+c} ${top}H${x+bw-c}Q${x+bw} ${top} ${x+bw} ${top+c}V${B}Z`}),
+      ns('text',{x:x+bw/2,y:B+13,'text-anchor':'middle'}, i+1));
+    if (i === sel) bar.append(ns('text',{class:'val',x:x+bw/2,y:top-5,'text-anchor':'middle'}, d.at));
+    const choose = () => { hSel = i; renderHistory(); };
+    bar.onclick = choose;
+    bar.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); } };
+    svg.append(bar);
+  });
+  $('#chart').replaceChildren(svg);
+  const d = shown[sel];
+  $('#detail').textContent = `${d.champ || d.label} · ${d.date} · tirage n° ${d.at}`;
+}
+
+function render(){
+  const sh = SHARDS[cur];
+  // Par défaut : la rareté la plus haute (Légendaire avant Épique)
+  const def = sh.id === 'primal' ? sh.t[0] : sh.t[sh.t.length-1];
+  const [r,label,base,start,step] = sh.t.find(t => t[0] === pick[sh.id]) || def;
+  const n = get(sh.id+'.'+r), g = guaranteed(base,start,step);
+  $('#ring').style.setProperty('--c', tint(sh));
+  $('#name').textContent = sh.name;
+  $('#seg').hidden = sh.t.length < 2;
+  $('#seg').replaceChildren(...sh.t.map(([id,l]) => {
+    const b = el('button',{textContent:l, ariaPressed:String(id === r)});
+    b.onclick = () => { pick[sh.id] = id; render(); };
+    return b;
+  }));
+  $('#count').value = n;
+  $('#count').onchange = e => change(() => state.count[sh.id+'.'+r] = Math.max(0, parseInt(e.target.value,10) || 0));
+  $('#arc').style.strokeDashoffset = 100 - Math.min(100, n/(g-1)*100);
+  $('#arc').style.opacity = n ? 1 : 0;
+  $('#p').textContent = fmt(chance(n,base,start,step));
+  $('#m').textContent = n < start ? start-n : 'Active';
+  $('#ml').textContent = n < start ? 'Avant la mercy' : 'Mercy';
+  $('#g').textContent = Math.max(1,g-n);
+  $('#one').onclick = () => add(sh,1);
+  $('#ten').onclick = () => add(sh,10);
+  $('#got').textContent = r === 'myth' ? 'Mythic' : 'Plarium Boss';
+  $('#got').ariaLabel = `${label} obtenu`;
+  $('#got').onclick = () => openPick(sh,r,label);
+  $('#nav').replaceChildren(...SHARDS.map((s,i) => {
+    const icon = $('#center .gem').cloneNode(true);
+    const b = el('button',{ariaCurrent:String(i === cur)}, icon, SHORT[s.id] || s.name);
+    b.onclick = () => { cur = i; render(); };
+    return b;
+  }));
+  renderHistory();
+  $('#undo').disabled = !undoStack.length;
+  $('#wipe').hidden = !state.hist.length;
+  disarm();
+}
+
+const TITLES = {menu:'Menu', save:'Sauvegarde'};
+function show(view){
+  Object.keys(TITLES).forEach(v => $('#v-'+v).hidden = v !== view);
+  $('#title').textContent = TITLES[view];
+  $('#back').hidden = view === 'menu';
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
+$('#back').onclick = () => show('menu');
+$('#sheet').onclick = e => { if (e.target === $('#sheet') && e.clientX < $('#sheet').getBoundingClientRect().left) $('#sheet').close(); };
+$('#q').oninput = listNames;
+$('#cancel').onclick = () => $('#pick').close();
+$('#noname').onclick = () => { const [sh,r,label] = target; $('#pick').close(); drop(sh,r,label); };
+$('#wipe').onclick = () => {
+  if (!armed) { armed = true; $('#wipe').textContent = "Toucher à nouveau pour tout effacer"; return; }
+  change(() => state.hist = []);
+};
+$('#open').addEventListener('click', disarm);
+$('#gohist').onclick = () => { $('#sheet').close(); hSel = null; disarm(); renderHistory(); $('#histpage').showModal(); };
+$('#hclose').onclick = () => $('#histpage').close();
+// Glisser le doigt vers la gauche ou la droite pour changer d'éclat
+let swipe = null;
+const zone = $('main');
+function go(step){
+  const next = cur + step;
+  if (next < 0 || next >= SHARDS.length) return;
+  if (document.activeElement === $('#count')) $('#count').blur();
+  cur = next; render();
+  zone.classList.remove('from-left','from-right');
+  void zone.offsetWidth; // relance l'animation
+  zone.classList.add(step > 0 ? 'from-right' : 'from-left');
+}
+zone.addEventListener('pointerdown', e => { swipe = e.isPrimary ? {x:e.clientX, y:e.clientY} : null; });
+zone.addEventListener('pointercancel', () => swipe = null);
+window.addEventListener('pointerup', e => {
+  if (!swipe) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+});
+darkMQ.addEventListener('change', render);
+$('#open').onclick = () => { show('menu'); $('#sheet').showModal(); };
+$('#close').onclick = () => $('#sheet').close();
+$('#undo').onclick = () => { state = JSON.parse(undoStack.pop()); save(); render(); };
+$('#exp').onclick = () => { $('#data').value = JSON.stringify(state); $('#data').select(); $('#msg').textContent = 'Copie le texte sélectionné.'; };
+$('#imp').onclick = () => {
+  let d = null;
+  try { d = clean(JSON.parse($('#data').value)); } catch(e){}
+  if (!d) { $('#msg').textContent = 'Données invalides : rien n’a été modifié.'; return; }
+  change(() => state = d); $('#msg').textContent = 'Données importées.';
+};
+render();
+</script>
+</body>
+</html>
